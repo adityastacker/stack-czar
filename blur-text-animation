@@ -1,0 +1,73 @@
+  const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+  function scrambleText(el) {
+    const original    = el.dataset.scrambleText;
+    const duration    = parseFloat(el.dataset.scrambleDuration ?? 1200);
+    const fps         = parseFloat(el.dataset.scrambleFps      ?? 30);
+    const chars       = el.dataset.scrambleChars               ?? CHARS;
+    const revealDelay = parseFloat(el.dataset.scrambleReveal   ?? 0.4);
+    const ease        = (el.dataset.scrambleEase               ?? 'true') !== 'false';
+
+    const frameInterval = 1000 / fps;
+    const start = performance.now();
+
+    clearTimeout(el._scrambleRaf);
+
+    function tick(now) {
+      const elapsed = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+
+      const lockProgress = ease
+      ? Math.max(0, (progress - revealDelay) / (1 - revealDelay))
+      : progress;
+      const lockedCount = Math.floor(lockProgress * original.length);
+
+      let output = '';
+      for (let i = 0; i < original.length; i++) {
+        if (original[i] === ' ') {
+          output += ' ';
+        } else if (i < lockedCount) {
+          output += original[i];
+        } else {
+          output += chars[Math.floor(Math.random() * chars.length)];
+        }
+      }
+
+      el.textContent = output;
+
+      if (progress < 1) {
+        el._scrambleRaf = setTimeout(() => requestAnimationFrame(tick), frameInterval);
+      } else {
+        el.textContent = original;
+      }
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined') {
+      console.warn('[scramble] GSAP or ScrollTrigger not found.');
+      return;
+    }
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    document.querySelectorAll('[data-scramble-text]').forEach(el => {
+      el.dataset.scrambleText = el.dataset.scrambleText || el.textContent.trim();
+
+      const trigger = el.dataset.scrambleStart ?? 'bottom-=20px bottom';
+      const hover   = (el.dataset.scrambleHover ?? 'false') !== 'false';
+
+      ScrollTrigger.create({
+        trigger: el,
+        start: trigger,
+        once: true,
+        onEnter: () => scrambleText(el),
+      });
+
+      if (hover) {
+        el.addEventListener('mouseenter', () => scrambleText(el));
+      }
+    });
+  });
